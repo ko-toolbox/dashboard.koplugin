@@ -47,14 +47,14 @@ jobs:
         if: steps.check.outputs.release_exists == 'false'
         uses: actions/checkout@v4
         with:
-          repository: t2ym5u/game-common
+          repository: ko-toolbox/game-common
           path: _game_common
 
       - name: Checkout sudoku-common
         if: steps.check.outputs.release_exists == 'false'
         uses: actions/checkout@v4
         with:
-          repository: t2ym5u/sudoku-common
+          repository: ko-toolbox/sudoku-common
           path: _sudoku_common
 
       - name: Build ZIP
