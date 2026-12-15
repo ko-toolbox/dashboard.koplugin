@@ -6,6 +6,12 @@ Reconstructed from this repository's git history: each release lists the
 feature and fix commits it carried. Version bumps, screenshot additions
 and CI syncs are left out.
 
+## [1.10.4] - 2026-12-15
+
+### Changed
+- Picks up game-common 1.26.1: the French hint text of the grid puzzles fits
+  on the status line.
+
 ## [1.10.3] - 2026-12-15
 
 ### Fixed
