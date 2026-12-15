@@ -6,6 +6,14 @@ Reconstructed from this repository's git history: each release lists the
 feature and fix commits it carried. Version bumps, screenshot additions
 and CI syncs are left out.
 
+## [1.10.3] - 2026-12-15
+
+### Fixed
+- **Library** (title-bar menu and Statistics) no longer quits KOReader: it
+  closed the book without opening the file browser, which left KOReader with
+  nothing to show (on a Kobo, back to the Kobo home screen). It now opens the
+  file browser on the book's folder.
+
 ## [1.10.2] - 2026-12-09
 
 ### Changed

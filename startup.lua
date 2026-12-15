@@ -64,4 +64,14 @@ function Startup.resolveMode(dash_mode, dash_legacy, startmenu)
     return Startup.DEFAULT
 end
 
+-- Leaves the open book for the file browser, on that book's folder. Closing
+-- the ReaderUI alone leaves KOReader with no widget, and it quits (on a Kobo,
+-- back to Nickel). Same two steps as ReaderUI:onHome, called directly so the
+-- Home event, which the dashboard may take over, is not sent.
+function Startup.openLibrary(ui)
+    local file = ui.document and ui.document.file
+    ui:onClose()
+    ui:showFileManager(file)
+end
+
 return Startup

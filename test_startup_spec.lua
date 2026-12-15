@@ -69,3 +69,35 @@ describe("Startup.resolveMode", function()
         assert.are.equal("launch", S.resolveMode("sometimes", nil, nil))
     end)
 end)
+
+-- The Library button used to call ui:onClose() alone: with no widget left,
+-- KOReader quits (on a Kobo, back to Nickel).
+describe("Startup.openLibrary", function()
+    local S
+    setup(function() S = require("startup") end)
+
+    local function fake_ui(file)
+        local calls = {}
+        local ui = { document = file and { file = file } or nil }
+        function ui:onClose()
+            calls[#calls + 1] = "close"
+            self.document = nil  -- ReaderUI drops its document on close
+        end
+        function ui:showFileManager(f)
+            calls[#calls + 1] = { "filemanager", f }
+        end
+        return ui, calls
+    end
+
+    it("closes the book, then opens the file browser on it", function()
+        local ui, calls = fake_ui("/mnt/onboard/books/a.epub")
+        S.openLibrary(ui)
+        assert.are.same({ "close", { "filemanager", "/mnt/onboard/books/a.epub" } }, calls)
+    end)
+
+    it("still opens the file browser without a document", function()
+        local ui, calls = fake_ui(nil)
+        S.openLibrary(ui)
+        assert.are.same({ "close", { "filemanager", nil } }, calls)
+    end)
+end)

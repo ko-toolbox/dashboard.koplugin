@@ -790,7 +790,7 @@ function Dashboard:homeMenuItems(home)
     if self.ui.document then
         items[#items + 1] = { text = _("Library"), callback = function()
             self:closeHome()
-            UIManager:nextTick(function() self.ui:onClose() end)
+            UIManager:nextTick(function() Startup.openLibrary(self.ui) end)
         end }
     end
     return items
@@ -1157,7 +1157,7 @@ function Dashboard:buildStatsItems(books, n_books, games, n_inst, n_played, clos
         if self_ref.ui.document then
             items[#items+1] = {
                 text     = _("Library"),
-                callback = close_and(function() self_ref.ui:onClose() end),
+                callback = close_and(function() Startup.openLibrary(self_ref.ui) end),
             }
         end
     end
