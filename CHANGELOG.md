@@ -6,6 +6,12 @@ Reconstructed from this repository's git history: each release lists the
 feature and fix commits it carried. Version bumps, screenshot additions
 and CI syncs are left out.
 
+## [1.12.1] - 2026-12-16
+
+### Changed
+- Picks up game-common 1.27.0: the game opens from SimpleUI's custom Quick
+  Actions (PluginBase:launch).
+
 ## [1.12.0] - 2026-12-16
 
 ### Added
