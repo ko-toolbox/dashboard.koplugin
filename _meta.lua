@@ -3,5 +3,5 @@ local _ = require("gettext")
 return {
     fullname    = _("Dashboard"),
     description = _("Home screen: continue reading, resume a game, daily challenge, your games and stats."),
-    version     = "1.10.4",
+    version     = "1.11.0",
 }

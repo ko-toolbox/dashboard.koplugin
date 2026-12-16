@@ -25,6 +25,16 @@ targets, one repaint per page.
   bar); one tap reopens it. Hidden when there is no last book or the file is
   gone. Optionally up to two more books in progress below it, the next ones
   of your reading history (finished and on-hold books are left out).
+- **Read today** — under the book, the time read today across all books,
+  when KOReader's Reading statistics plugin is on and you have read at
+  least a minute today.
+- **News** — when KOReader's News downloader (*Tools → News downloader*)
+  is on and has already downloaded articles: how many the last sync
+  brought and when. Tap the card to open the news folder, or **Update** to
+  download the latest articles; Wi-Fi then goes back to what *Network →
+  Action when done with Wi-Fi* says. Never shown to someone who doesn't
+  use the News downloader. In landscape, when the column runs out of room,
+  Try a game, then the Daily Challenge, give way to it.
 - **Back from a game** — while the Dashboard is installed, the house at the
   top right of every game brings you back here.
 - **Gesture** — the action **Dashboard** (*Gesture manager → General*)
@@ -63,6 +73,8 @@ targets, one repaint per page.
 - **Statistics** (title bar menu ☰) — the former dashboard list: reading
   history, recent games, sessions and play time per game, and quick actions
   (update plugins, back to the library).
+- **Check for new books** (title bar menu ☰) — runs Book Drop's check, when
+  the Book Drop plugin is on and has a server set.
 - **Portrait and landscape** — in landscape the cards move to a left column
   and the grid takes the rest of the screen.
 - **Home-button shortcut** — optionally bind the device home button (while

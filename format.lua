@@ -32,4 +32,11 @@ function Format.fmt_seconds(secs)
     return string.format("%dm", m)
 end
 
+-- Midnight (local time) of the day `now` falls in.
+function Format.startOfDay(now)
+    local t = os.date("*t", now)
+    t.hour, t.min, t.sec = 0, 0, 0
+    return os.time(t)
+end
+
 return Format

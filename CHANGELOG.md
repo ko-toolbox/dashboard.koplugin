@@ -6,6 +6,22 @@ Reconstructed from this repository's git history: each release lists the
 feature and fix commits it carried. Version bumps, screenshot additions
 and CI syncs are left out.
 
+## [1.11.0] - 2026-12-16
+
+### Added
+- **News** card: when KOReader's News downloader is on and has downloaded
+  articles, the dashboard shows how many the last sync brought and when.
+  Tap it to open the news folder, or **Update** to download the latest
+  articles (Wi-Fi then follows "Action when done with Wi-Fi").
+- **Read today** under the book in progress, from the Reading statistics
+  plugin, once you have read at least a minute today.
+- **Check for new books** in the title bar menu when Book Drop is on and
+  has a server set.
+
+### Changed
+- In landscape, the side column drops its last cards (Try a game, then the
+  Daily Challenge, then Resume) when they would run off the screen.
+
 ## [1.10.4] - 2026-12-15
 
 ### Changed

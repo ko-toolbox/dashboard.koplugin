@@ -93,3 +93,19 @@ describe("Format.fmt_seconds", function()
         assert.are.equal("1m", Format.fmt_seconds(60.9))
     end)
 end)
+
+describe("Format.startOfDay", function()
+    local Format
+    setup(function() Format = require("format") end)
+
+    it("gives local midnight of the same day", function()
+        local now = os.time{ year = 2026, month = 12, day = 16, hour = 7, min = 42, sec = 5 }
+        local t = os.date("*t", Format.startOfDay(now))
+        assert.are.same({ 2026, 12, 16, 0, 0, 0 }, { t.year, t.month, t.day, t.hour, t.min, t.sec })
+    end)
+
+    it("is midnight itself at midnight", function()
+        local midnight = os.time{ year = 2026, month = 3, day = 1, hour = 0, min = 0, sec = 0 }
+        assert.are.equal(midnight, Format.startOfDay(midnight))
+    end)
+end)

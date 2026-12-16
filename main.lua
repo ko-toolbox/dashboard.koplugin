@@ -59,6 +59,7 @@ local Daily       = lrequire("daily")
 local Format      = lrequire("format")
 local Games       = lrequire("games")
 local Layout      = lrequire("layout")
+local News        = lrequire("news")
 local Startup     = lrequire("startup")
 local Widgets     = lrequire("widgets")
 local HomeScreen  = lrequire("home_screen")
@@ -704,6 +705,95 @@ function Dashboard:readingBooks()
     return Books.pick(last, history, n, function(file) return self:bookInfo(file) end)
 end
 
+-- Seconds read today, all books together, from the Reading statistics
+-- plugin's database; nil when that plugin is off or nothing was read today.
+-- The page being read right now only counts once the statistics plugin has
+-- saved it (on page turns, closing the book or going to sleep).
+function Dashboard:readToday()
+    if not self.ui.statistics then return nil end
+    local lfs = get_lfs()
+    local db = DataStorage:getSettingsDir() .. "/statistics.sqlite3"
+    if not lfs or lfs.attributes(db, "mode") ~= "file" then return nil end
+    local ok, secs = pcall(function()
+        local SQ3 = require("lua-ljsqlite3/init")
+        local conn = SQ3.open(db)
+        local total = conn:rowexec(string.format(
+            "SELECT sum(duration) FROM page_stat_data WHERE start_time >= %d;",
+            Format.startOfDay(os.time())))
+        conn:close()
+        return tonumber(total)
+    end)
+    if ok and secs and secs >= 60 then return secs end
+    return nil
+end
+
+-- The News downloader instance, when that plugin is on.
+function Dashboard:newsDownloader()
+    local nd = self.ui.newsdownloader
+    if nd and type(nd.loadConfigAndProcessFeeds) == "function" then return nd end
+end
+
+-- The News downloader's folder, read from its settings without starting it
+-- (its own lazyInitialization would create the folder and a sample feed
+-- list for someone who never used it).
+function Dashboard:newsFolder()
+    local custom
+    local ok, s = pcall(function()
+        return LuaSettings:open(DataStorage:getSettingsDir() .. "/news_settings.lua")
+    end)
+    if ok and s then custom = s:readSetting("custom_dl_dir") end
+    return News.folder(custom, DataStorage:getFullDataDir())
+end
+
+-- { count, ts } for the News card: only when the News downloader is on and
+-- has already downloaded something, so the card never shows for someone
+-- who doesn't use it.
+function Dashboard:newsSummary()
+    if not self:newsDownloader() then return nil end
+    return News.lastSync(News.scan(self:newsFolder(), get_lfs()))
+end
+
+function Dashboard:openNews()
+    local nd = self:newsDownloader()
+    if not nd then return end
+    self:closeHome()
+    UIManager:nextTick(function()
+        if nd.lazyInitialization then nd:lazyInitialization() end
+        nd:openDownloadsFolder()
+    end)
+end
+
+-- Same as Tools > News downloader > Sync news feeds, then Wi-Fi goes back
+-- to what "Action when done with Wi-Fi" says (the menu does that only when
+-- the sync is started from the menu) and the card shows the new count.
+function Dashboard:updateNews()
+    local nd = self:newsDownloader()
+    if not nd then return end
+    local NetworkMgr = require("ui/network/manager")
+    NetworkMgr:runWhenOnline(function()
+        require("ui/trapper"):wrap(function()
+            if nd.lazyInitialization then nd:lazyInitialization() end
+            local ok, err = pcall(nd.loadConfigAndProcessFeeds, nd)
+            if not ok then
+                UIManager:show(InfoMessage:new{ text = tostring(err) })
+            end
+            NetworkMgr:afterWifiAction()
+            if self._home then self._home:reload() end
+        end)
+    end)
+end
+
+-- Book Drop, when it is on and has a server set.
+function Dashboard:bookDrop()
+    local bd = self.ui.bookdrop
+    if not bd or type(bd.checkNow) ~= "function" then return nil end
+    local ok, s = pcall(function()
+        return LuaSettings:open(DataStorage:getSettingsDir() .. "/bookdrop.lua")
+    end)
+    local server = ok and s and s:readSetting("server")
+    if type(server) == "string" and server ~= "" then return bd end
+end
+
 function Dashboard:buildModel()
     self._defaults = nil
     local games = scan_games()
@@ -715,7 +805,9 @@ function Dashboard:buildModel()
         books    = self:readingBooks(),
         grouped  = self:isGrouped(),
         sections = Games.arrange(tiles, self:arrangeOpts(shown)),
+        news     = self:newsSummary(),
     }
+    if model.books[1] then model.books[1].read_today = self:readToday() end
 
     -- Resume reopens the mode last played too.
     local rg, rts = Games.mostRecent(tiles, self._last_played)
@@ -781,6 +873,13 @@ function Dashboard:homeMenuItems(home)
     local items = {
         { text = _("Statistics"), callback = function() self:showStats(home) end },
     }
+    local bd = self:bookDrop()
+    if bd then
+        items[#items + 1] = { text = _("Check for new books"), callback = function()
+            self:closeHome()
+            UIManager:nextTick(function() bd:checkNow() end)
+        end }
+    end
     if self.ui.pluginmanager then
         items[#items + 1] = { text = _("Update plugins"), callback = function()
             self:closeHome()

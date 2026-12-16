@@ -3,6 +3,7 @@
 --   title bar  (menu | Dashboard [page x/y] | close)
 --   Continue reading: <book>            -- hidden when there is no last book
 --   <book> · 42 %                       -- the other books in progress, if shown
+--   News: 32 articles  [Update]         -- only when the News downloader is used
 --   Resume | Daily Challenge | Try       -- each hidden when it has nothing
 --   game grid, by category, paged
 --   footer: < | All games | Choose games | >   (Statistics: title-bar menu)
@@ -108,6 +109,10 @@ function HomeScreen:bookCard(b, w)
     if #detail > 0 then
         lines[#lines + 1] = { text = table.concat(detail, " · "), size = SZ_DETAIL }
     end
+    if b.read_today then
+        lines[#lines + 1] = { text = T(_("Read today: %1"), Format.fmt_seconds(b.read_today)),
+                              size = SZ_DETAIL }
+    end
     if b.percent then
         lines[#lines + 1] = { widget = function(iw)
             return ProgressWidget:new{
@@ -206,6 +211,44 @@ function HomeScreen:tryCard(w, h)
     }, function() self.dash:launchGame(t.game) end)
 end
 
+-- The News downloader's last sync: tap the card to open the news folder,
+-- or "Update" to download the latest articles. One row: the text on the
+-- left, the button on the right.
+function HomeScreen:newsCard(w)
+    local n = self.model.news
+    local when = Format.reltime(n.ts):gsub(" ", "\u{00A0}")
+    return makeCard(w, nil, {
+        { widget = function(iw)
+            local btn = Button:new{
+                text           = _("Update"),
+                bordersize     = Size.border.thick,
+                radius         = Size.radius.button,
+                padding_h      = Size.padding.large,
+                padding_v      = Size.padding.default,
+                text_font_size = SZ_DETAIL,
+                callback       = function() self.dash:updateNews() end,
+            }
+            local bw = btn:getSize().w
+            local text_w = iw - bw - Size.span.horizontal_default
+            local text = VerticalGroup:new{
+                align = "left",
+                TextWidget:new{ text = _("News"), face = Widgets.face(SZ_CAPTION), max_width = text_w },
+                TextWidget:new{
+                    text = n.count == 1 and _("1 article") or T(_("%1 articles"), n.count),
+                    face = Widgets.face(SZ_TITLE), bold = true, max_width = text_w,
+                },
+                TextWidget:new{ text = T(_("Updated: %1"), when), face = Widgets.face(SZ_DETAIL), max_width = text_w },
+            }
+            return HorizontalGroup:new{
+                align = "center",
+                LeftContainer:new{ dimen = Geom:new{ w = text_w, h = text:getSize().h }, text },
+                HorizontalSpan:new{ width = Size.span.horizontal_default },
+                btn,
+            }
+        end },
+    }, function() self.dash:openNews() end)
+end
+
 -- Cards for the top of page 1 (portrait) or the side column (landscape),
 -- in display order, built at width `w`. Each card is as tall as its text;
 -- the portrait row of Resume / Daily Challenge / Try cards (up to three
@@ -219,11 +262,20 @@ function HomeScreen:buildCards(w, landscape, max_h, vgap)
     local m = self.model
     if landscape then
         if m.books[1] then cards[#cards + 1] = self:bookCard(m.books[1], w) end
+        if m.news then cards[#cards + 1] = self:newsCard(w) end
         if m.resume then cards[#cards + 1] = self:resumeCard(w) end
         if m.daily then cards[#cards + 1] = self:dailyCard(w) end
         if m.try then cards[#cards + 1] = self:tryCard(w) end
         local used = -vgap
         for _i, c in ipairs(cards) do used = used + c:getSize().h + vgap end
+        -- The column does not page: when the News card leaves too little
+        -- room, the last cards (Try, then the Daily Challenge, then Resume)
+        -- give way rather than run off the screen.
+        while #cards > 1 and max_h and used > max_h do
+            local c = table.remove(cards)
+            used = used - c:getSize().h - vgap
+            c:free()
+        end
         for i = 2, #m.books do
             local c = self:smallBookCard(m.books[i], w)
             local h = c:getSize().h + vgap
@@ -236,6 +288,7 @@ function HomeScreen:buildCards(w, landscape, max_h, vgap)
     for i, b in ipairs(m.books) do
         cards[#cards + 1] = i == 1 and self:bookCard(b, w) or self:smallBookCard(b, w)
     end
+    if m.news then cards[#cards + 1] = self:newsCard(w) end
     -- Resume, Daily Challenge and Try side by side, as tall as the tallest.
     local makers = {}
     if m.resume then makers[#makers + 1] = self.resumeCard end
