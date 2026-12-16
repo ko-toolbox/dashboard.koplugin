@@ -6,6 +6,20 @@ Reconstructed from this repository's git history: each release lists the
 feature and fix commits it carried. Version bumps, screenshot additions
 and CI syncs are left out.
 
+## [1.12.0] - 2026-12-16
+
+### Added
+- **Reading** card beside the book in progress: time read today, a bar
+  per day over the last 7 days, the 7 days' total and the streak of days
+  with some reading, from the Reading statistics plugin. Tap it to open
+  KOReader's reading calendar. Shown only when that plugin is on and you
+  have read this week. It replaces the "Read today" line under the book.
+
+### Fixed
+- In landscape, the News card no longer cuts its text short ("24 arti…")
+  beside the **Update** button: the button goes under the text when the
+  column is too narrow.
+
 ## [1.11.0] - 2026-12-16
 
 ### Added

@@ -44,6 +44,7 @@ local TextWidget      = require("ui/widget/textwidget")
 local UIManager       = require("ui/uimanager")
 local VerticalGroup   = require("ui/widget/verticalgroup")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
+local logger          = require("logger")
 local T               = require("ffi/util").template
 local _               = require("i18n")
 
@@ -60,10 +61,11 @@ local Format      = lrequire("format")
 local Games       = lrequire("games")
 local Layout      = lrequire("layout")
 local News        = lrequire("news")
+local Reading     = lrequire("reading")
 local Startup     = lrequire("startup")
 local Widgets     = lrequire("widgets")
 local HomeScreen  = lrequire("home_screen")
-HomeScreen.setModules(Layout, Format, Widgets)
+HomeScreen.setModules(Layout, Format, Widgets, Reading)
 
 -- The "All games" and "Choose games" screens load the first time they are
 -- opened, not with the plugin: KOReader loads every plugin at startup and
@@ -705,26 +707,44 @@ function Dashboard:readingBooks()
     return Books.pick(last, history, n, function(file) return self:bookInfo(file) end)
 end
 
--- Seconds read today, all books together, from the Reading statistics
--- plugin's database; nil when that plugin is off or nothing was read today.
--- The page being read right now only counts once the statistics plugin has
--- saved it (on page turns, closing the book or going to sleep).
-function Dashboard:readToday()
+-- The Reading card's numbers (Reading.summary: the last 7 days, the week's
+-- total, the streak), all books together, from the Reading statistics
+-- plugin's database; nil when that plugin is off or nothing was read over
+-- the last 7 days. The page being read right now only counts once the
+-- statistics plugin has saved it (on page turns, closing the book or going
+-- to sleep).
+function Dashboard:readingSummary()
     if not self.ui.statistics then return nil end
     local lfs = get_lfs()
     local db = DataStorage:getSettingsDir() .. "/statistics.sqlite3"
     if not lfs or lfs.attributes(db, "mode") ~= "file" then return nil end
-    local ok, secs = pcall(function()
+    local now = os.time()
+    local ok, per_day = pcall(function()
         local SQ3 = require("lua-ljsqlite3/init")
         local conn = SQ3.open(db)
-        local total = conn:rowexec(string.format(
-            "SELECT sum(duration) FROM page_stat_data WHERE start_time >= %d;",
-            Format.startOfDay(os.time())))
+        local since = Format.startOfDay(now) - Reading.STREAK_DAYS * 86400
+        local res = conn:exec(Reading.sql(since))
         conn:close()
-        return tonumber(total)
+        local out = {}
+        if res and res[1] then
+            for i, day in ipairs(res[1]) do out[tostring(day)] = tonumber(res[2][i]) end
+        end
+        return out
     end)
-    if ok and secs and secs >= 60 then return secs end
-    return nil
+    if not ok then
+        logger.warn("Dashboard: reading statistics:", per_day)
+        return nil
+    end
+    return Reading.summary(per_day, now)
+end
+
+-- KOReader's reading calendar, from the Reading card.
+function Dashboard:openReadingStats()
+    local stats = self.ui.statistics
+    if stats and type(stats.onShowCalendarView) == "function" then
+        local ok, err = pcall(stats.onShowCalendarView, stats)
+        if not ok then logger.warn("Dashboard: calendar view:", err) end
+    end
 end
 
 -- The News downloader instance, when that plugin is on.
@@ -807,7 +827,7 @@ function Dashboard:buildModel()
         sections = Games.arrange(tiles, self:arrangeOpts(shown)),
         news     = self:newsSummary(),
     }
-    if model.books[1] then model.books[1].read_today = self:readToday() end
+    model.reading = self:readingSummary()
 
     -- Resume reopens the mode last played too.
     local rg, rts = Games.mostRecent(tiles, self._last_played)

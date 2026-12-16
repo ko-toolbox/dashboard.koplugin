@@ -1,7 +1,10 @@
 -- home_screen.lua -- the full-screen dashboard.
 --
 --   title bar  (menu | Dashboard [page x/y] | close)
---   Continue reading: <book>            -- hidden when there is no last book
+--   Continue reading: <book> | Reading  -- book hidden when there is none; the
+--                                          Reading card (today, 7-day bars,
+--                                          streak) only with the statistics
+--                                          plugin and some reading this week
 --   <book> · 42 %                       -- the other books in progress, if shown
 --   News: 32 articles  [Update]         -- only when the News downloader is used
 --   Resume | Daily Challenge | Try       -- each hidden when it has nothing
@@ -18,6 +21,7 @@
 local Blitbuffer      = require("ffi/blitbuffer")
 local Button          = require("ui/widget/button")
 local ButtonDialog    = require("ui/widget/buttondialog")
+local CenterContainer = require("ui/widget/container/centercontainer")
 local Device          = require("device")
 local Font            = require("ui/font")
 local Geom            = require("ui/geometry")
@@ -34,6 +38,7 @@ local TitleBar        = require("ui/widget/titlebar")
 local UIManager       = require("ui/uimanager")
 local VerticalGroup   = require("ui/widget/verticalgroup")
 local VerticalSpan    = require("ui/widget/verticalspan")
+local Widget          = require("ui/widget/widget")
 local T               = require("ffi/util").template
 local _               = require("i18n")
 
@@ -41,7 +46,7 @@ local Screen = Device.screen
 
 -- Loaded through main.lua's lrequire-style loader so these resolve to this
 -- plugin's copies; passed in by main.lua.
-local Layout, Format, Widgets
+local Layout, Format, Widgets, Reading
 local makeCard
 
 -- ---------------------------------------------------------------------------
@@ -61,8 +66,8 @@ local SZ_DETAIL  = 17
 local SZ_TILE    = 20
 local SZ_HEADER  = 17
 
-function HomeScreen.setModules(layout, format, widgets)
-    Layout, Format, Widgets = layout, format, widgets
+function HomeScreen.setModules(layout, format, widgets, reading)
+    Layout, Format, Widgets, Reading = layout, format, widgets, reading
     makeCard = widgets.card
 end
 
@@ -98,7 +103,7 @@ local function percentText(p)
     return math.floor(p * 100 + 0.5) .. "\u{202F}%"
 end
 
-function HomeScreen:bookCard(b, w)
+function HomeScreen:bookCard(b, w, h)
     local detail = {}
     if b.authors and b.authors ~= "" then detail[#detail + 1] = b.authors end
     if b.percent then detail[#detail + 1] = percentText(b.percent) end
@@ -108,10 +113,6 @@ function HomeScreen:bookCard(b, w)
     }
     if #detail > 0 then
         lines[#lines + 1] = { text = table.concat(detail, " · "), size = SZ_DETAIL }
-    end
-    if b.read_today then
-        lines[#lines + 1] = { text = T(_("Read today: %1"), Format.fmt_seconds(b.read_today)),
-                              size = SZ_DETAIL }
     end
     if b.percent then
         lines[#lines + 1] = { widget = function(iw)
@@ -123,7 +124,88 @@ function HomeScreen:bookCard(b, w)
             }
         end }
     end
-    return makeCard(w, nil, lines, function() self.dash:openBook(b.file) end)
+    return makeCard(w, h, lines, function() self.dash:openBook(b.file) end)
+end
+
+-- One bar per day, today last, scaled to the busiest day, on a baseline,
+-- with the day's initial under it (today's in bold). Black on white, no
+-- grey: it has to read at a glance on e-ink.
+local BarChart = Widget:extend{
+    days   = nil,  -- Reading.summary().days
+    width  = nil,
+    height = nil,  -- of the bars, baseline included
+}
+
+function BarChart:getSize()
+    return Geom:new{ w = self.width, h = self.height }
+end
+
+function BarChart:paintTo(bb, x, y)
+    local n = #self.days
+    local col_w = math.floor(self.width / n)
+    local bar_w = math.max(2, math.floor(col_w * 0.6))
+    local base = Size.border.thick
+    local heights = Reading.barHeights(self.days, self.height - base, Screen:scaleBySize(3))
+    for i = 1, n do
+        local h = heights[i]
+        if h > 0 then
+            local bx = x + (i - 1) * col_w + math.floor((col_w - bar_w) / 2)
+            bb:paintRect(bx, y + self.height - base - h, bar_w, h, Blitbuffer.COLOR_BLACK)
+        end
+    end
+    bb:paintRect(x, y + self.height - base, col_w * n, base, Blitbuffer.COLOR_BLACK)
+end
+
+function HomeScreen:barChart(iw, days, bars_h)
+    local n = #days
+    local col_w = math.floor(iw / n)
+    -- "S M T W T F S": the initials, Sunday first (os.date("%w") order).
+    local initials = {}
+    for letter in _("S M T W T F S"):gmatch("%S+") do initials[#initials + 1] = letter end
+    local letters = HorizontalGroup:new{ align = "center" }
+    for i, d in ipairs(days) do
+        letters[#letters + 1] = CenterContainer:new{
+            dimen = Geom:new{ w = col_w, h = Widgets.face(SZ_CAPTION).size * 1.4 },
+            TextWidget:new{
+                text = initials[d.weekday + 1] or "?",
+                face = Widgets.face(SZ_CAPTION),
+                bold = i == n,
+            },
+        }
+    end
+    return VerticalGroup:new{
+        align = "left",
+        BarChart:new{ days = days, width = col_w * n, height = bars_h or Screen:scaleBySize(44) },
+        letters,
+    }
+end
+
+-- Time read today, a bar per day over the last 7, the 7 days' total and the
+-- streak of days with some reading. Tap: KOReader's reading calendar.
+-- `compact` (the landscape column): today's time on one line, the week and
+-- the streak on another.
+function HomeScreen:readingCard(w, h, compact)
+    local r = self.model.reading
+    local lines
+    if compact then
+        lines = { { text = T(_("Read today: %1"), Format.fmt_seconds(r.today)), size = SZ_DETAIL, bold = true } }
+    else
+        lines = {
+            { text = _("Read today"), size = SZ_CAPTION },
+            { text = Format.fmt_seconds(r.today), size = SZ_TITLE, bold = true },
+        }
+    end
+    local bars_h = compact and Screen:scaleBySize(30) or nil
+    lines[#lines + 1] = { widget = function(iw) return self:barChart(iw, r.days, bars_h) end }
+    local week = T(_("7 days: %1"), Format.fmt_seconds(r.week))
+    local streak = r.streak > 1 and T(_("Streak: %1 days"), r.streak) or nil
+    if compact and streak then
+        lines[#lines + 1] = { text = week .. " \u{00B7} " .. streak, size = SZ_DETAIL }
+    else
+        lines[#lines + 1] = { text = week, size = SZ_DETAIL }
+        if streak then lines[#lines + 1] = { text = streak, size = SZ_DETAIL } end
+    end
+    return makeCard(w, h, lines, function() self.dash:openReadingStats() end)
 end
 
 -- Another book in progress: its title, wrapping onto a second line at most
@@ -229,16 +311,31 @@ function HomeScreen:newsCard(w)
                 callback       = function() self.dash:updateNews() end,
             }
             local bw = btn:getSize().w
+            local count = n.count == 1 and _("1 article") or T(_("%1 articles"), n.count)
+            local updated = T(_("Updated: %1"), when)
+            local function texts(max_w)
+                return VerticalGroup:new{
+                    align = "left",
+                    TextWidget:new{ text = _("News"), face = Widgets.face(SZ_CAPTION), max_width = max_w },
+                    TextWidget:new{ text = count, face = Widgets.face(SZ_TITLE), bold = true, max_width = max_w },
+                    TextWidget:new{ text = updated, face = Widgets.face(SZ_DETAIL), max_width = max_w },
+                }
+            end
             local text_w = iw - bw - Size.span.horizontal_default
-            local text = VerticalGroup:new{
-                align = "left",
-                TextWidget:new{ text = _("News"), face = Widgets.face(SZ_CAPTION), max_width = text_w },
-                TextWidget:new{
-                    text = n.count == 1 and _("1 article") or T(_("%1 articles"), n.count),
-                    face = Widgets.face(SZ_TITLE), bold = true, max_width = text_w,
-                },
-                TextWidget:new{ text = T(_("Updated: %1"), when), face = Widgets.face(SZ_DETAIL), max_width = text_w },
-            }
+            -- Too narrow beside the button (the landscape column): the button
+            -- goes under the text rather than cut it short.
+            local natural = texts(iw)
+            local needed = natural:getSize().w
+            natural:free()
+            if needed > text_w then
+                return VerticalGroup:new{
+                    align = "left",
+                    texts(iw),
+                    VerticalSpan:new{ width = Size.span.vertical_large },
+                    btn,
+                }
+            end
+            local text = texts(text_w)
             return HorizontalGroup:new{
                 align = "center",
                 LeftContainer:new{ dimen = Geom:new{ w = text_w, h = text:getSize().h }, text },
@@ -262,15 +359,16 @@ function HomeScreen:buildCards(w, landscape, max_h, vgap)
     local m = self.model
     if landscape then
         if m.books[1] then cards[#cards + 1] = self:bookCard(m.books[1], w) end
+        if m.reading then cards[#cards + 1] = self:readingCard(w, nil, true) end
         if m.news then cards[#cards + 1] = self:newsCard(w) end
         if m.resume then cards[#cards + 1] = self:resumeCard(w) end
         if m.daily then cards[#cards + 1] = self:dailyCard(w) end
         if m.try then cards[#cards + 1] = self:tryCard(w) end
         local used = -vgap
         for _i, c in ipairs(cards) do used = used + c:getSize().h + vgap end
-        -- The column does not page: when the News card leaves too little
-        -- room, the last cards (Try, then the Daily Challenge, then Resume)
-        -- give way rather than run off the screen.
+        -- The column does not page: when the Reading and News cards leave
+        -- too little room, the last cards (Try, then the Daily Challenge,
+        -- then Resume) give way rather than run off the screen.
         while #cards > 1 and max_h and used > max_h do
             local c = table.remove(cards)
             used = used - c:getSize().h - vgap
@@ -285,8 +383,27 @@ function HomeScreen:buildCards(w, landscape, max_h, vgap)
         end
         return cards
     end
-    for i, b in ipairs(m.books) do
-        cards[#cards + 1] = i == 1 and self:bookCard(b, w) or self:smallBookCard(b, w)
+    -- The book being read and, on its right, the Reading card, as tall as
+    -- each other; the Reading card alone takes the whole width.
+    if m.books[1] and m.reading then
+        local rw = math.floor((w - gap) * 0.4)
+        local bw = w - gap - rw
+        local b1, r1 = self:bookCard(m.books[1], bw), self:readingCard(rw)
+        local h = math.max(b1:getSize().h, r1:getSize().h)
+        b1:free(); r1:free()
+        cards[#cards + 1] = HorizontalGroup:new{
+            align = "top",
+            self:bookCard(m.books[1], bw, h),
+            HorizontalSpan:new{ width = gap },
+            self:readingCard(rw, h),
+        }
+    elseif m.books[1] then
+        cards[#cards + 1] = self:bookCard(m.books[1], w)
+    elseif m.reading then
+        cards[#cards + 1] = self:readingCard(w)
+    end
+    for i = 2, #m.books do
+        cards[#cards + 1] = self:smallBookCard(m.books[i], w)
     end
     if m.news then cards[#cards + 1] = self:newsCard(w) end
     -- Resume, Daily Challenge and Try side by side, as tall as the tallest.

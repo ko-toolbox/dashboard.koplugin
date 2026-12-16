@@ -25,16 +25,20 @@ targets, one repaint per page.
   bar); one tap reopens it. Hidden when there is no last book or the file is
   gone. Optionally up to two more books in progress below it, the next ones
   of your reading history (finished and on-hold books are left out).
-- **Read today** — under the book, the time read today across all books,
-  when KOReader's Reading statistics plugin is on and you have read at
-  least a minute today.
+- **Reading** — beside the book (below it in landscape), when KOReader's
+  Reading statistics plugin is on and you have read this week: the time
+  read today across all books, a bar per day over the last 7 days (today's
+  initial in bold), the 7 days' total and your streak of days with some
+  reading. Tap it to open KOReader's reading calendar. Never shown to
+  someone who doesn't use the Reading statistics.
 - **News** — when KOReader's News downloader (*Tools → News downloader*)
   is on and has already downloaded articles: how many the last sync
   brought and when. Tap the card to open the news folder, or **Update** to
   download the latest articles; Wi-Fi then goes back to what *Network →
   Action when done with Wi-Fi* says. Never shown to someone who doesn't
   use the News downloader. In landscape, when the column runs out of room,
-  Try a game, then the Daily Challenge, give way to it.
+  Try a game, then the Daily Challenge, give way to it and the Reading
+  card, and its **Update** button goes under the text.
 - **Back from a game** — while the Dashboard is installed, the house at the
   top right of every game brings you back here.
 - **Gesture** — the action **Dashboard** (*Gesture manager → General*)
