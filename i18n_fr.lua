@@ -1,6 +1,6 @@
 return {
     -- _meta.lua description (shown by Plugin Manager, via the manifest)
-    ["Home screen: continue reading, resume a game, daily challenge, your games and stats."] = { fr = "Écran d'accueil : reprendre la lecture ou une partie, défi du jour, vos jeux et vos statistiques.", es = "Pantalla de inicio: seguir leyendo, retomar una partida, reto del día, tus juegos y estadísticas.", de = "Startbildschirm: weiterlesen, ein Spiel fortsetzen, Tagesaufgabe, deine Spiele und Statistiken." },
+    ["Home screen: continue reading, reading stats, news, resume a game, daily challenge and your games."] = { fr = "Écran d'accueil : reprendre la lecture, statistiques de lecture, actualités, reprendre une partie, défi du jour et vos jeux.", es = "Pantalla de inicio: seguir leyendo, estadísticas de lectura, noticias, retomar una partida, reto del día y tus juegos.", de = "Startbildschirm: weiterlesen, Lesestatistik, Nachrichten, ein Spiel fortsetzen, Tagesaufgabe und deine Spiele." },
     ["Dashboard"]                            = { fr = "Tableau de bord", es = "Panel de control", de = "Übersicht" },
     ["Open Dashboard"]                       = { fr = "Ouvrir le Dashboard", es = "Abrir Dashboard", de = "Dashboard öffnen" },
     ["Startup delay: %1 s"]                  = { fr = "Délai au démarrage : %1 s", es = "Retraso al iniciar: %1 s", de = "Startverzögerung: %1 s" },

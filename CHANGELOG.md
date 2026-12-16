@@ -6,6 +6,13 @@ Reconstructed from this repository's git history: each release lists the
 feature and fix commits it carried. Version bumps, screenshot additions
 and CI syncs are left out.
 
+## [1.12.2] - 2026-12-16
+
+### Changed
+- The description (Plugin Manager, catalogue) now mentions the reading
+  stats and the news, and the screenshots (English and French) show the
+  Reading and News cards.
+
 ## [1.12.1] - 2026-12-16
 
 ### Changed
